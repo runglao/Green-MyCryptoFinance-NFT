@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyCryptoFinance (MCF) - Professional Terminal</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-dark: #020402;
+            --card-bg: rgba(6, 31, 20, 0.9);
+            --primary: #00ff88;
+            --primary-dim: rgba(0, 255, 136, 0.2);
+            --text-main: #f0fdf4;
+            --text-muted: #86efac;
+            --border: rgba(0, 255, 136, 0.3);
+            --neon: 0 0 15px rgba(0, 255, 136, 0.4);
+            --error: #ef4444;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex; flex-direction: column;
+            background-image: linear-gradient(rgba(0, 255, 136, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 255, 136, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 20px 5%; border-bottom: 1px solid var(--border);
+            background: rgba(2, 4, 2, 0.8); backdrop-filter: blur(10px);
+            position: sticky; top: 0; z-index: 50;
+        }
+
+        .brand { display: flex; align-items: center; gap: 15px; font-weight: 900; font-size: 1.5rem; color: var(--primary); }
+        .logo-icon { 
+            width: 40px; height: 40px; background: linear-gradient(135deg, #00ff88, #059669); 
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            color: #000; box-shadow: var(--neon);
+        }
+
+        .wallet-info { display: flex; align-items: center; gap: 15px; }
+        .badge { 
+            padding: 8px 14px; background: rgba(0,255,136,0.05); 
+            border: 1px solid var(--border); border-radius: 8px; color: var(--primary); 
+            font-size: 0.9rem; display: none; font-family: monospace;
+        }
+
+        .btn-connect {
+            background: transparent; color: var(--primary); border: 2px solid var(--primary);
+            padding: 10px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; transition: 0.3s;
+        }
+        .btn-connect:hover { background: var(--primary); color: #000; box-shadow: var(--neon); }
+        .btn-connect.connected { border-color: var(--error); color: var(--error); }
+
+        main { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 40px; padding: 60px 20px; }
+
+        .card {
+            background: var(--card-bg); border: 1px solid var(--border);
+            padding: 30px; border-radius: 16px; width: 100%; max-width: 480px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5); position: relative; overflow: hidden;
+        }
+        .card::before {
+            content: ''; position: absolute; top:0; left:0; width:100%; height:3px;
+            background: linear-gradient(90deg, var(--primary), transparent);
+        }
+
+        /* Stats Grid inside Card */
+        .stats-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;
+        }
+        .stat-box {
+            background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; border: 1px solid #333; text-align: center;
+        }
+        .stat-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; }
+        .stat-value { font-size: 0.9rem; color: #fff; font-family: monospace; font-weight: bold; margin-top: 5px; }
+
+        /* Progress Bar */
+        .progress-container {
+            width: 100%; height: 16px; background: #000; border-radius: 8px; margin-bottom: 20px;
+            border: 1px solid #333; overflow: hidden; position: relative;
+        }
+        .progress-bar {
+            height: 100%; width: 0%; background: linear-gradient(90deg, #00ff88, #059669);
+            transition: width 0.5s ease;
+        }
+        .progress-text {
+            position: absolute; width: 100%; text-align: center; top: 0; line-height: 16px;
+            font-size: 0.7rem; color: #fff; text-shadow: 0 1px 2px #000; font-weight: bold; z-index: 2;
+        }
+
+        .input-group label { display: block; margin-bottom: 8px; color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase; }
+        .input-wrapper {
+            display: flex; align-items: center; background: rgba(0,0,0,0.4);
+            border: 1px solid #333; border-radius: 8px; padding-right: 15px; transition: 0.3s;
+        }
+        .input-wrapper:focus-within { border-color: var(--primary); box-shadow: var(--neon); }
+        input {
+            width: 100%; background: transparent; border: none; padding: 15px;
+            color: var(--primary); font-size: 1.1rem; font-family: monospace; outline: none;
+        }
+        .currency { font-weight: bold; color: #fff; }
+
+        .btn-action {
+            width: 100%; padding: 16px; background: linear-gradient(135deg, #00ff88, #059669);
+            border: none; border-radius: 8px; color: #000; font-weight: 800; font-size: 1rem;
+            cursor: pointer; text-transform: uppercase; transition: 0.3s; margin-top: 20px;
+        }
+        .btn-action:hover { filter: brightness(1.1); box-shadow: var(--neon); transform: translateY(-2px); }
+        .btn-action:disabled { background: #222; color: #555; cursor: not-allowed; transform: none; box-shadow: none; border: 1px solid #333; }
+
+        /* MODAL */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(8px);
+            z-index: 1000; display: none; align-items: center; justify-content: center;
+        }
+        .modal-content {
+            background: #0a1f16; border: 1px solid var(--primary);
+            padding: 40px; border-radius: 20px; width: 90%; max-width: 400px;
+            text-align: center; box-shadow: 0 0 50px rgba(0, 255, 136, 0.2);
+            animation: slideUp 0.3s ease-out;
+        }
+        @keyframes slideUp { from { transform: translateY(50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        
+        .modal-icon { font-size: 3rem; margin-bottom: 20px; }
+        .modal-title { font-size: 1.5rem; color: #fff; margin-bottom: 10px; font-weight: 700; }
+        .modal-desc { color: var(--text-muted); margin-bottom: 25px; line-height: 1.5; font-size: 0.95rem; }
+        .tx-hash-link {
+            display: inline-block; padding: 10px 20px; background: rgba(255,255,255,0.05);
+            border: 1px dashed var(--primary); color: var(--primary); text-decoration: none;
+            border-radius: 6px; font-family: monospace; transition: 0.3s; margin-top: 10px; word-break: break-all;
+        }
+        .btn-close {
+            margin-top: 25px; padding: 10px 30px; background: transparent;
+            border: 1px solid #555; color: #aaa; border-radius: 6px; cursor: pointer;
+        }
+        .btn-close:hover { border-color: #fff; color: #fff; }
+        .spinner {
+            width: 50px; height: 50px; border: 5px solid rgba(0,255,136,0.1);
+            border-top-color: var(--primary); border-radius: 50%;
+            animation: spin 1s linear infinite; margin: 0 auto 20px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        footer { border-top: 1px solid #333; padding: 40px; text-align: center; margin-top: auto; }
+        footer a { color: var(--text-muted); margin: 0 10px; text-decoration: none; }
+
+        /* Error box inside card */
+        .error-msg {
+            color: var(--error); font-size: 0.85rem; margin-top: 10px; display: none; text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand"><div class="logo-icon">M</div> MCF</div>
+        <div class="wallet-info">
+            <div id="networkDisplay" class="badge"></div>
+            <div id="balanceDisplay" class="badge"></div>
+            <button id="connectBtn" class="btn-connect">CONNECT</button>
+        </div>
+    </header>
+
+    <main>
+        <section class="card">
+            <h2>📈 Mint MCF</h2>
+            
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">Price per Token</div>
+                    <div class="stat-value" id="priceDisplay">Loading...</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Remaining</div>
+                    <div class="stat-value" id="remainingDisplay">Loading...</div>
+                </div>
+            </div>
+
+            <div class="progress-container">
+                <div class="progress-text" id="progressText">Checking Supply...</div>
+                <div id="supplyBar" class="progress-bar"></div>
+            </div>
+
+            <div class="input-group">
+                <label>You Pay (ETH)</label>
+                <div class="input-wrapper">
+                    <input type="number" id="mintAmountEth" placeholder="0.01" step="0.001">
+                    <span class="currency">ETH</span>
+                </div>
+            </div>
+            
+            <div class="stat-box" style="margin-top: 10px; background: transparent; border: none; text-align: left; padding: 0;">
+                <div class="stat-label">Estimated tokens to receive:</div>
+                <div class="stat-value" id="calcOutput" style="color: var(--primary); font-size: 1.1rem;">0 MCF</div>
+            </div>
+
+            <button id="mintBtn" class="btn-action" onclick="mintToken()" disabled>CONNECT WALLET</button>
+            <div id="mintError" class="error-msg"></div>
+        </section>
+
+        <section class="card">
+            <h2>💸 Transfer</h2>
+            <div class="input-group">
+                <label>Recipient</label>
+                <div class="input-wrapper">
+                    <input type="text" id="recipientAddress" placeholder="0x...">
+                </div>
+            </div>
+            <div class="input-group" style="margin-top:15px;">
+                <label>Amount MCF</label>
+                <div class="input-wrapper">
+                    <input type="number" id="sendAmount" placeholder="100">
+                    <span class="currency">MCF</span>
+                </div>
+            </div>
+            <button id="transferBtn" class="btn-action" onclick="transferToken()">SEND</button>
+        </section>
+    </main>
+
+    <footer>
+        <a href="#">Twitter</a> &bull; <a href="#">Telegram</a> &bull; <a href="#">Etherscan</a>
+    </footer>
+
+    <div id="txModal" class="modal-overlay">
+        <div class="modal-content">
+            <div id="modalIcon"></div>
+            <h3 id="modalTitle" class="modal-title">Processing</h3>
+            <p id="modalDesc" class="modal-desc">Waiting...</p>
+            <div id="modalLinkContainer"></div>
+            <button class="btn-close" onclick="closeModal()">Close</button>
+        </div>
+    </div>
+
+    <script>
+        const CONTRACT_ADDRESS = "0xb66008C221CE3699c7F50AebB07898695845e95f";
+        const EXPLORER_URL = "https://sepolia.etherscan.io/tx/";
+
+        // Расширенный ABI для чтения цены и лимитов
+        const CONTRACT_ABI = [
+            {"inputs":[{"internalType":"uint256","name":"amount","type":"uint256"}],"name":"mint","outputs":[],"stateMutability":"payable","type":"function"},
+            {"inputs":[],"name":"MAX_SUPPLY","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+            {"inputs":[],"name":"totalSupply","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+            {"inputs":[],"name":"mintPrice","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"}, // Читаем цену!
+            {"inputs":[{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"value","type":"uint256"}],"name":"transfer","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"nonpayable","type":"function"}
+        ];
+
+        let provider, signer, contract, userAccount, isConnected = false;
+        
+        // Глобальные переменные для хранения состояния контракта
+        let contractState = {
+            maxSupply: 0,
+            totalSupply: 0,
+            mintPriceWei: ethers.BigNumber.from("0"), // Цена в Wei
+            tokensPerEth: 0 // Сколько токенов за 1 ETH
+        };
+
+        const connectBtn = document.getElementById('connectBtn');
+        const mintBtn = document.getElementById('mintBtn');
+        const mintInput = document.getElementById('mintAmountEth');
+        const errorMsg = document.getElementById('mintError');
+        const modal = document.getElementById('txModal');
+        const mIcon = document.getElementById('modalIcon');
+        const mLink = document.getElementById('modalLinkContainer');
+
+        // --- КАЛЬКУЛЯТОР ---
+        mintInput.addEventListener('input', (e) => {
+            const ethVal = parseFloat(e.target.value) || 0;
+            if (contractState.tokensPerEth > 0) {
+                const estimatedTokens = ethVal * contractState.tokensPerEth;
+                document.getElementById('calcOutput').innerText = estimatedTokens.toLocaleString() + " MCF";
+            }
+        });
+
+        async function toggleConnection() {
+            if(isConnected) disconnect(); else connect();
+        }
+
+        async function connect() {
+            if (!window.ethereum) return alert("Install MetaMask");
+            try {
+                provider = new ethers.providers.Web3Provider(window.ethereum);
+                await provider.send("eth_requestAccounts", []);
+                signer = provider.getSigner();
+                userAccount = await signer.getAddress();
+                contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+                
+                isConnected = true;
+                updateUI();
+                await fetchContractData(); // ⚡ ВАЖНО: Загружаем данные сразу
+
+                window.ethereum.on('accountsChanged', (accs) => {
+                    if(accs.length === 0) disconnect(); else { userAccount = accs[0]; updateUI(); fetchContractData(); }
+                });
+            } catch (err) { console.error(err); alert("Connect Error: " + err.message); }
+        }
+
+        function disconnect() {
+            userAccount = null; signer = null; contract = null; isConnected = false;
+            connectBtn.innerText = "CONNECT";
+            connectBtn.classList.remove("connected");
+            mintBtn.innerText = "CONNECT WALLET";
+            mintBtn.disabled = true;
+            document.getElementById('networkDisplay').style.display = 'none';
+            document.getElementById('balanceDisplay').style.display = 'none';
+        }
+
+        async function updateUI() {
+            connectBtn.innerText = `DISCONNECT`;
+            connectBtn.classList.add("connected");
+            const bal = await provider.getBalance(userAccount);
+            document.getElementById('balanceDisplay').innerText = parseFloat(ethers.utils.formatEther(bal)).toFixed(4) + " ETH";
+            document.getElementById('balanceDisplay').style.display = "block";
+            const net = await provider.getNetwork();
+            document.getElementById('networkDisplay').innerText = "ID: " + net.chainId;
+            document.getElementById('networkDisplay').style.display = "block";
+            
+            mintBtn.innerText = "BUY TOKENS";
+            mintBtn.disabled = false;
+        }
+
+        // --- 🧠 ГЛАВНАЯ ЛОГИКА: Читаем контракт ---
+        async function fetchContractData() {
+            if (!contract) return;
+            try {
+                // 1. Читаем лимиты
+                const maxRaw = await contract.MAX_SUPPLY();
+                const totalRaw = await contract.totalSupply();
+                const priceRaw = await contract.mintPrice();
+
+                // 2. Сохраняем в удобном формате
+                contractState.maxSupply = parseFloat(ethers.utils.formatEther(maxRaw));
+                contractState.totalSupply = parseFloat(ethers.utils.formatEther(totalRaw));
+                contractState.mintPriceWei = priceRaw;
+
+                // 3. Вычисляем курс: 1 ETH (1e18) / mintPriceWei
+                // Если цена 0.001 ETH, то за 1 ETH дают 1000 токенов
+                const ethOne = ethers.utils.parseEther("1");
+                if (priceRaw.gt(0)) {
+                    // Используем математику BigNumber для точности
+                    // (1 ETH * 1) / Price
+                    const rateBN = ethOne.div(priceRaw); 
+                    contractState.tokensPerEth = rateBN.toNumber();
+                } else {
+                    contractState.tokensPerEth = 0; // Защита от деления на 0
+                }
+
+                // 4. Обновляем Интерфейс
+                const remaining = contractState.maxSupply - contractState.totalSupply;
+                
+                document.getElementById('remainingDisplay').innerText = remaining.toLocaleString();
+                document.getElementById('priceDisplay').innerText = ethers.utils.formatEther(priceRaw) + " ETH";
+                
+                // Прогресс бар
+                const percent = (contractState.totalSupply / contractState.maxSupply) * 100;
+                document.getElementById('supplyBar').style.width = percent + "%";
+                document.getElementById('progressText').innerText = `${contractState.totalSupply.toLocaleString()} / ${contractState.maxSupply.toLocaleString()} SOLD`;
+
+                // 5. Проверка SOLD OUT
+                if (remaining <= 0.000001) { // Почти ноль
+                    mintBtn.disabled = true;
+                    mintBtn.innerText = "SOLD OUT ❌";
+                    mintBtn.style.background = "#333";
+                    document.getElementById('supplyBar').style.background = "#ef4444";
+                }
+
+            } catch (e) {
+                console.error("Ошибка данных:", e);
+                document.getElementById('progressText').innerText = "Error loading data";
+            }
+        }
+
+        
+       // --- 🚀 ФУНКЦИЯ МИНТА (ИСПРАВЛЕННАЯ v2) ---
+       async function mintToken() {
+            if (!isConnected) return alert("Connect Wallet!");
+            
+            const rawEthAmount = document.getElementById('mintAmountEth').value;
+            if (!rawEthAmount || parseFloat(rawEthAmount) <= 0) return alert("Enter valid ETH amount");
+
+            // Очищаем ошибки
+            document.getElementById('mintError').style.display = 'none';
+
+            openModal('loading', "Confirm transaction in MetaMask...");
+
+            try {
+                // 1. ETH которое платит пользователь (в Wei)
+                // Например: 0.0001 ETH -> 100000000000000
+                const ethValue = ethers.utils.parseEther(rawEthAmount.toString());
+
+                // 2. РАСЧЕТ КОЛИЧЕСТВА ТОКЕНОВ (ИСПРАВЛЕНИЕ)
+                // Раньше мы умножали на 1e18, из-за чего число было слишком огромным.
+                // Теперь мы просто делим ETH на Цену.
+                // Пример: 1000 руб / 10 руб = 100 штук (а не 100 + 18 нулей)
+                
+                const amountTokensBN = ethValue.div(contractState.mintPriceWei);
+
+                console.log("Sending Clean Mint:", {
+                    value: ethValue.toString(),       // Сколько ETH шлем
+                    amountArg: amountTokensBN.toString() // Сколько штук токенов просим (например 10000)
+                });
+
+                // Вызываем контракт
+                const tx = await contract.mint(amountTokensBN, { value: ethValue });
+                
+                openModal('loading', "Transaction sent! Waiting for block...");
+                showTxLink(tx.hash);
+                
+                await tx.wait();
+                
+                openModal('success');
+                showTxLink(tx.hash);
+                fetchContractData(); // Обновить данные
+
+            } catch (err) {
+                console.error("MINT ERROR:", err);
+                
+                let msg = err.reason || err.message;
+                
+                // Перевод частых ошибок
+                if (msg.includes("Max supply")) msg = "SOLD OUT: Лимит токенов исчерпан (или сумма слишком большая)!";
+                if (msg.includes("insufficient funds")) msg = "Недостаточно ETH на оплату газа!";
+                
+                openModal('error', msg);
+            }
+        }
+
+        // --- TRANSFER ---
+        async function transferToken() {
+            if (!isConnected) return alert("Connect Wallet!");
+            const to = document.getElementById('recipientAddress').value;
+            const amount = document.getElementById('sendAmount').value;
+            if (!ethers.utils.isAddress(to) || !amount) return alert("Invalid Input");
+
+            openModal('loading', "Transferring...");
+            try {
+                const val = ethers.utils.parseEther(amount.toString());
+                const tx = await contract.transfer(to, val);
+                showTxLink(tx.hash);
+                await tx.wait();
+                openModal('success');
+                showTxLink(tx.hash);
+            } catch (err) {
+                openModal('error', err.reason || err.message);
+            }
+        }
+
+        // Modal Utils
+        function openModal(type, text = "") {
+            modal.style.display = 'flex'; mLink.innerHTML = "";
+            const title = document.getElementById('modalTitle');
+            const desc = document.getElementById('modalDesc');
+            
+            if (type === 'loading') {
+                mIcon.innerHTML = '<div class="spinner"></div>';
+                title.innerText = "Processing..."; title.style.color = "#fff";
+                desc.innerText = text;
+            } else if (type === 'success') {
+                mIcon.innerHTML = '✅';
+                title.innerText = "Success!"; title.style.color = "#00ff88";
+                desc.innerText = "Confirmed!";
+            } else if (type === 'error') {
+                mIcon.innerHTML = '❌';
+                title.innerText = "Failed"; title.style.color = "#ef4444";
+                desc.innerText = text;
+            }
+        }
+        function showTxLink(hash) { mLink.innerHTML = `<a href="${EXPLORER_URL}${hash}" target="_blank" class="tx-hash-link">Explorer ↗</a>`; }
+        function closeModal() { modal.style.display = 'none'; }
+
+        connectBtn.addEventListener('click', toggleConnection);
+    </script>
+</body>
+</html>
